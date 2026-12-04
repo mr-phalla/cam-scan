@@ -3,63 +3,99 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ប្រព័ន្ធកត់ត្រាឈ្មោះភ្ញៀវមង្គលការ (Offline)</title>
+    <title>ប្រព័ន្ធកត់ត្រាឈ្មោះភ្ញៀវមង្គលការ (Offline + Cloud)</title>
     <meta name="theme-color" content="#542f3e">
-    <meta name="description" content="កម្មវិធីកត់ត្រាភ្ញៀវ និងចំណងដៃមង្គលការ ដែលអាចប្រើក្រៅបណ្ដាញបាន។">
+    <meta name="description" content="កម្មវិធីកត់ត្រាភ្ញៀវមង្គលការ រក្សាទុកក្នុងឧបករណ៍ក្រៅបណ្ដាញ និងសមកាលកម្ម Supabase ពេលមានអ៊ីនធឺណិត។">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="សៀវភៅចំណងដៃ">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <link rel="manifest" href="./manifest.json">
     <link rel="apple-touch-icon" href="./icon-192.png">
     <link rel="icon" href="./icon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="./style.css">
+    <link rel="stylesheet" href="./style.css?v=18">
 </head>
 <body>
 
-<div class="container">
-    <header>
-        <p class="eyebrow">សៀវភៅចំណងដៃមង្គលការ</p>
-        <h1>តារាងកត់ត្រាឈ្មោះភ្ញៀវចូលរួមពិធីមង្គលការ</h1>
-        <p class="header-subtitle">កត់ត្រាភ្ញៀវ និងតាមដានចំណងដៃបានងាយស្រួល</p>
-    </header>
-
-    <!-- ផ្នែកសង្ខេបទិន្នន័យ -->
-    <div class="summary-cards">
-        <div class="card">
-            <h3>ចំនួនភ្ញៀវ និងសរុបរួម</h3>
-            <p id="totalGuests">០ នាក់</p>
-            <p class="usd-text" id="grandTotalUSD">សរុបដុល្លារ៖ $0</p>
-            <p class="khr-text" id="grandTotalKHR">សរុបរៀល៖ 0 ៛</p>
-        </div>
-        <div class="card">
-            <h3>សាច់ប្រាក់សុទ្ធ (Cash)</h3>
-            <p class="usd-text" id="cashUSD">ដុល្លារ៖ $0</p>
-            <p class="khr-text" id="cashKHR">រៀល៖ 0 ៛</p>
-        </div>
-        <div class="card">
-            <h3>តាម ABA</h3>
-            <p class="usd-text" id="abaUSD">ដុល្លារ៖ $0</p>
-            <p class="khr-text" id="abaKHR">រៀល៖ 0 ៛</p>
-        </div>
-        <div class="card">
-            <h3>តាម ACLEDA</h3>
-            <p class="usd-text" id="acledaUSD">ដុល្លារ៖ $0</p>
-            <p class="khr-text" id="acledaKHR">រៀល៖ 0 ៛</p>
-        </div>
-    </div>
-
-    <!-- ផ្នែកបញ្ចូលទិន្នន័យ -->
-    <div class="form-section">
-        <div class="section-heading">
+<div class="app-shell">
+    <aside class="sidebar" id="appSidebar">
+        <div class="sidebar-brand">
+            <span class="brand-mark" aria-hidden="true">✦</span>
             <div>
-                <h2>បញ្ចូលព័ត៌មានភ្ញៀវ</h2>
-                <p>បំពេញព័ត៌មានខាងក្រោម រួចចុចរក្សាទុក</p>
-            </div>
-            <div class="section-meta">
-                <span class="offline-badge">● ប្រើប្រាស់ក្រៅបណ្ដាញ</span>
-                <p class="pwa-note" id="pwaNote" role="status" hidden></p>
+                <strong>សៀវភៅចំណងដៃ</strong>
+                <span>ប្រព័ន្ធមង្គលការ</span>
             </div>
         </div>
+        <nav class="sidebar-nav" aria-label="មីនុយកម្មវិធី">
+            <button type="button" class="nav-link is-active" data-view-target="dashboard" aria-controls="dashboardView" aria-current="page">
+                <span class="nav-icon" aria-hidden="true">⌂</span>
+                <span class="nav-copy"><strong>Dashboard</strong><small>សង្ខេបទិន្នន័យ</small></span>
+            </button>
+            <button type="button" class="nav-link" data-view-target="input" aria-controls="inputView">
+                <span class="nav-icon" aria-hidden="true">＋</span>
+                <span class="nav-copy"><strong>Input Guest</strong><small>បញ្ចូលភ្ញៀវ</small></span>
+            </button>
+            <button type="button" class="nav-link" data-view-target="guest-list" aria-controls="guestListView">
+                <span class="nav-icon" aria-hidden="true">☷</span>
+                <span class="nav-copy"><strong>Guest List</strong><small>បញ្ជីភ្ញៀវ</small></span>
+            </button>
+            <button type="button" class="nav-link" data-view-target="settings" aria-controls="settingsView">
+                <span class="nav-icon" aria-hidden="true">⚙</span>
+                <span class="nav-copy"><strong>Settings</strong><small>ការកំណត់</small></span>
+            </button>
+        </nav>
+        <div class="sidebar-footer">
+            <span class="offline-badge">● ប្រើប្រាស់ក្រៅបណ្ដាញ</span>
+        </div>
+    </aside>
+
+    <main class="app-main">
+        <div class="app-toolbar">
+            <button type="button" class="menu-toggle" id="menuToggle" aria-controls="appSidebar" aria-expanded="true">
+                <span aria-hidden="true">☰</span>
+                <span id="menuToggleLabel">បិទមីនុយ</span>
+            </button>
+        </div>
+        <section class="view-panel" id="dashboardView" data-view-panel="dashboard">
+            <div class="page-heading">
+                <div>
+                    <h1>Dashboard</h1>
+                    <p>សង្ខេបភ្ញៀវ និងចំណងដៃក្នុងពិធីមង្គលការ</p>
+                </div>
+            </div>
+
+            <div class="summary-cards">
+                <div class="card">
+                    <h3>ចំនួនភ្ញៀវ និងសរុបរួម</h3>
+                    <p id="totalGuests">០ នាក់</p>
+                    <p class="usd-text" id="grandTotalUSD">សរុបដុល្លារ៖ $0</p>
+                    <p class="khr-text" id="grandTotalKHR">សរុបរៀល៖ 0 ៛</p>
+                </div>
+                <div class="card">
+                    <h3>សាច់ប្រាក់សុទ្ធ (Cash)</h3>
+                    <p class="usd-text" id="cashUSD">ដុល្លារ៖ $0</p>
+                    <p class="khr-text" id="cashKHR">រៀល៖ 0 ៛</p>
+                </div>
+                <div class="card">
+                    <h3>តាម ABA</h3>
+                    <p class="usd-text" id="abaUSD">ដុល្លារ៖ $0</p>
+                    <p class="khr-text" id="abaKHR">រៀល៖ 0 ៛</p>
+                </div>
+                <div class="card">
+                    <h3>តាម ACLEDA</h3>
+                    <p class="usd-text" id="acledaUSD">ដុល្លារ៖ $0</p>
+                    <p class="khr-text" id="acledaKHR">រៀល៖ 0 ៛</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="view-panel" id="inputView" data-view-panel="input" hidden>
+            <div class="page-heading">
+                <div>
+                    <h1>Input Guest</h1>
+                    <p>បញ្ចូលព័ត៌មានភ្ញៀវ រួចចុចរក្សាទុក</p>
+                </div>
+            </div>
+            <div class="form-section">
         <form id="guestForm">
             <fieldset class="form-block">
                 <legend>ព័ត៌មានភ្ញៀវ</legend>
@@ -111,47 +147,94 @@
                     <button type="submit" class="btn-save" id="saveGuestButton">រក្សាទុកទិន្នន័យ</button>
                     <button type="button" class="btn-cancel" id="cancelEditButton" hidden>បោះបង់ការកែប្រែ</button>
                 </div>
-                <div class="secondary-actions" aria-label="មុខងារបន្ថែម">
-                    <button type="button" class="btn-export" onclick="exportToCSV()">ទាញយកជា Excel (CSV)</button>
-                    <button type="button" class="btn-display" id="openGuestDisplay">បើកអេក្រង់ភ្ញៀវ</button>
-                    <button type="button" class="btn-pin" id="configureEditPin">កំណត់លេខកូដកែប្រែ</button>
-                    <span class="display-status" id="displayStatus" role="status">អេក្រង់ភ្ញៀវមិនទាន់បើក</span>
-                </div>
             </div>
         </form>
-    </div>
+            </div>
+        </section>
 
-    <!-- ផ្នែកបង្ហាញតារាងទិន្នន័យ -->
-    <div class="table-section">
-        <div class="table-toolbar">
-            <div class="section-heading">
+        <section class="view-panel" id="guestListView" data-view-panel="guest-list" hidden>
+            <div class="page-heading page-heading--with-search">
                 <div>
-                    <h2>បញ្ជីភ្ញៀវ</h2>
+                    <h1>Guest List</h1>
                     <p>ស្វែងរក និងពិនិត្យព័ត៌មានភ្ញៀវដែលបានកត់ត្រា</p>
                 </div>
+                <input type="text" id="searchInput" class="search-bar" placeholder="ស្វែងរកតាមឈ្មោះ លេខរៀង ឬអាសយដ្ឋាន..." onkeyup="renderTable()">
             </div>
-            <input type="text" id="searchInput" class="search-bar" placeholder="ស្វែងរកតាមឈ្មោះ លេខរៀង ឬអាសយដ្ឋាន..." onkeyup="renderTable()">
-        </div>
-        <div class="table-scroll">
-            <table>
-                <thead>
-                    <tr>
-                        <th>លេខរៀង</th>
-                        <th>ឈ្មោះភ្ញៀវ</th>
-                        <th>ចំនួនទឹកប្រាក់</th>
-                        <th>រូបិយប័ណ្ណ</th>
-                        <th>ការទូទាត់</th>
-                        <th>អាសយដ្ឋាន</th>
-                        <th>សកម្មភាព</th>
-                    </tr>
-                </thead>
-                <tbody id="guestTableBody">
-                </tbody>
-            </table>
-        </div>
-    </div>
+            <div class="table-section">
+                <div class="table-scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>លេខរៀង</th>
+                                <th>ឈ្មោះភ្ញៀវ</th>
+                                <th>ចំនួនទឹកប្រាក់</th>
+                                <th>រូបិយប័ណ្ណ</th>
+                                <th>ការទូទាត់</th>
+                                <th>អាសយដ្ឋាន</th>
+                                <th>សកម្មភាព</th>
+                            </tr>
+                        </thead>
+                        <tbody id="guestTableBody">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section class="view-panel" id="settingsView" data-view-panel="settings" hidden>
+            <div class="page-heading">
+                <div>
+                    <h1>Settings</h1>
+                    <p>គ្រប់គ្រងអេក្រង់ភ្ញៀវ ការទាញយក និងសុវត្ថិភាព</p>
+                </div>
+            </div>
+            <div class="settings-grid">
+                <article class="settings-card cloud-settings-card">
+                    <span class="settings-icon" aria-hidden="true">☁</span>
+                    <h2>រក្សាទុកលើ Cloud</h2>
+                    <p>ទិន្នន័យរក្សាទុកក្នុងឧបករណ៍ជានិច្ច ហើយសមកាលកម្មជាមួយ Supabase ពេលមានអ៊ីនធឺណិត។</p>
+                    <div id="cloudSignedOut">
+                        <label for="cloudEmail">អ៊ីមែល</label>
+                        <input type="email" id="cloudEmail" autocomplete="username" placeholder="you@example.com">
+                        <label for="cloudPassword">ពាក្យសម្ងាត់</label>
+                        <input type="password" id="cloudPassword" autocomplete="current-password" placeholder="ពាក្យសម្ងាត់">
+                        <div class="cloud-auth-actions">
+                            <button type="button" class="btn-display" id="cloudSignIn">ចូលគណនី</button>
+                            <button type="button" class="btn-pin" id="cloudSignUp">បង្កើតគណនី</button>
+                        </div>
+                    </div>
+                    <div id="cloudSignedIn" hidden>
+                        <p id="cloudAccount"></p>
+                        <button type="button" class="btn-cancel" id="cloudSignOut">ចាកចេញពីគណនី</button>
+                    </div>
+                    <span class="cloud-sync-status" id="cloudSyncStatus" role="status" aria-live="polite">មិនទាន់ភ្ជាប់ Supabase — ទិន្នន័យនៅក្នុងឧបករណ៍នេះ</span>
+                </article>
+                <article class="settings-card">
+                    <span class="settings-icon" aria-hidden="true">✦</span>
+                    <h2>អេក្រង់បង្ហាញភ្ញៀវ</h2>
+                    <p>បើកផ្ទាំងស្វាគមន៍សម្រាប់បង្ហាញឈ្មោះ ចំណងដៃ និងអាសយដ្ឋាន។</p>
+                    <button type="button" class="btn-display" id="openGuestDisplay">បើកអេក្រង់ភ្ញៀវ</button>
+                    <span class="display-status" id="displayStatus" role="status">អេក្រង់ភ្ញៀវមិនទាន់បើក</span>
+                </article>
+                <article class="settings-card">
+                    <span class="settings-icon" aria-hidden="true">⇩</span>
+                    <h2>ច្បាប់ចម្លងទិន្នន័យ</h2>
+                    <p>ទាញយកបញ្ជីភ្ញៀវជា CSV ដើម្បីរក្សាទុកជាច្បាប់ចម្លងបម្រុង។</p>
+                    <button type="button" class="btn-export" onclick="exportToCSV()">ទាញយកជា Excel (CSV)</button>
+                </article>
+                <article class="settings-card">
+                    <span class="settings-icon" aria-hidden="true">▣</span>
+                    <h2>សុវត្ថិភាពការកែប្រែ</h2>
+                    <p>កំណត់លេខកូដ ដើម្បីការពារការកែប្រែ ឬលុបទិន្នន័យភ្ញៀវ។</p>
+                    <button type="button" class="btn-pin" id="configureEditPin">កំណត់លេខកូដកែប្រែ</button>
+                </article>
+            </div>
+            <p class="pwa-note settings-pwa-note" id="pwaNote" role="status" hidden></p>
+        </section>
+    </main>
 </div>
 
-<script src="./app.js" defer></script>
+<script src="./supabase-config.js?v=18" defer></script>
+<script src="./app.js?v=18" defer></script>
 </body>
 </html>

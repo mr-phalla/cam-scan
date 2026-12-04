@@ -1,8 +1,395 @@
-let guests = JSON.parse(localStorage.getItem('weddingGuestsV2')) || [];
+const GUEST_STORAGE_KEY = 'weddingGuestsV2';
+const GUEST_SYNC_QUEUE_KEY = 'weddingGuestSyncQueueV1';
+const CLOUD_SESSION_KEY = 'weddingSupabaseSessionV1';
+const CLOUD_OWNER_KEY = 'weddingSupabaseOwnerV1';
+const SUPABASE_CONFIG = window.SUPABASE_CONFIG;
+let guests = JSON.parse(localStorage.getItem(GUEST_STORAGE_KEY) || '[]');
+let syncQueue = JSON.parse(localStorage.getItem(GUEST_SYNC_QUEUE_KEY) || '[]');
+let cloudSession = JSON.parse(localStorage.getItem(CLOUD_SESSION_KEY) || 'null');
+let syncInProgress = false;
+let syncRequestedAgain = false;
     let guestDisplayWindow = null;
     let guestDisplayResetTimer = null;
     let editingGuestId = null;
     const editPinStorageKey = 'weddingGuestEditPinV1';
+
+    function createSyncId() {
+        if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+            return window.crypto.randomUUID();
+        }
+
+        if (!window.crypto || !window.crypto.getRandomValues) {
+            throw new Error('Browser មិនអាចបង្កើតលេខសម្គាល់សុវត្ថិភាពសម្រាប់ Cloud បានទេ។');
+        }
+        const bytes = window.crypto.getRandomValues(new Uint8Array(16));
+        bytes[6] = (bytes[6] & 0x0f) | 0x40;
+        bytes[8] = (bytes[8] & 0x3f) | 0x80;
+        const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+        return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+    }
+
+    function persistGuestData() {
+        localStorage.setItem(GUEST_SYNC_QUEUE_KEY, JSON.stringify(syncQueue));
+        localStorage.setItem(GUEST_STORAGE_KEY, JSON.stringify(guests));
+    }
+
+    function enqueueGuestUpsert(guest, isLegacyImport) {
+        syncQueue = syncQueue.filter(operation => operation.syncId !== guest.syncId);
+        syncQueue.push({
+            type: 'upsert',
+            syncId: guest.syncId,
+            guest: { ...guest },
+            legacyImport: Boolean(isLegacyImport)
+        });
+    }
+
+    function enqueueGuestDelete(syncId) {
+        syncQueue = syncQueue.filter(operation => operation.syncId !== syncId);
+        syncQueue.push({ type: 'delete', syncId });
+    }
+
+    let hasLegacyGuests = false;
+    guests.forEach(guest => {
+        if (!guest.syncId) {
+            guest.syncId = createSyncId();
+            enqueueGuestUpsert(guest, true);
+            hasLegacyGuests = true;
+        }
+    });
+    if (hasLegacyGuests) {
+        persistGuestData();
+    }
+
+    function setCloudSyncStatus(message, state) {
+        const status = document.getElementById('cloudSyncStatus');
+        status.textContent = message;
+        if (state) {
+            status.dataset.state = state;
+        } else {
+            delete status.dataset.state;
+        }
+    }
+
+    async function readResponseBody(response) {
+        const text = await response.text();
+        if (!text) {
+            return {};
+        }
+        try {
+            return JSON.parse(text);
+        } catch (error) {
+            throw new Error('Supabase បានផ្ញើចម្លើយដែលអានមិនបាន។');
+        }
+    }
+
+    function getResponseError(body, status) {
+        return body.msg || body.message || body.error_description || body.error || `HTTP ${status}`;
+    }
+
+    async function authRequest(path, payload, accessToken) {
+        if (!SUPABASE_CONFIG || !SUPABASE_CONFIG.url || !SUPABASE_CONFIG.publishableKey) {
+            throw new Error('មិនទាន់កំណត់ Supabase URL និង Publishable Key ទេ។');
+        }
+        const headers = {
+            apikey: SUPABASE_CONFIG.publishableKey,
+            'Content-Type': 'application/json'
+        };
+        if (accessToken) {
+            headers.Authorization = `Bearer ${accessToken}`;
+        }
+        const response = await fetch(`${SUPABASE_CONFIG.url}/auth/v1${path}`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify(payload)
+        });
+        const body = await readResponseBody(response);
+        if (!response.ok) {
+            throw new Error(getResponseError(body, response.status));
+        }
+        return body;
+    }
+
+    function saveCloudSession(session) {
+        const reportedExpiry = Number(session.expires_at);
+        cloudSession = {
+            ...session,
+            expires_at: reportedExpiry
+                ? (reportedExpiry < 1000000000000 ? reportedExpiry * 1000 : reportedExpiry)
+                : Date.now() + (session.expires_in || 3600) * 1000
+        };
+        localStorage.setItem(CLOUD_SESSION_KEY, JSON.stringify(cloudSession));
+        updateCloudAccountUI();
+    }
+
+    function clearCloudSession() {
+        cloudSession = null;
+        localStorage.removeItem(CLOUD_SESSION_KEY);
+        updateCloudAccountUI();
+    }
+
+    async function refreshCloudSession() {
+        if (!cloudSession || !cloudSession.refresh_token) {
+            clearCloudSession();
+            throw new Error('សម័យចូលគណនីផុតកំណត់។ សូមចូលគណនីម្ដងទៀត។');
+        }
+        const refreshed = await authRequest('/token?grant_type=refresh_token', {
+            refresh_token: cloudSession.refresh_token
+        });
+        saveCloudSession(refreshed);
+    }
+
+    async function getCloudAccessToken(forceRefresh) {
+        if (!cloudSession || !cloudSession.access_token) {
+            throw new Error('សូមចូលគណនី Supabase ជាមុនសិន។');
+        }
+        if (forceRefresh || cloudSession.expires_at <= Date.now() + 30000) {
+            await refreshCloudSession();
+        }
+        return cloudSession.access_token;
+    }
+
+    async function cloudRequest(path, options, retryAfterUnauthorized) {
+        const requestOptions = options || {};
+        const accessToken = await getCloudAccessToken(false);
+        const headers = {
+            apikey: SUPABASE_CONFIG.publishableKey,
+            Authorization: `Bearer ${accessToken}`,
+            ...(requestOptions.body ? { 'Content-Type': 'application/json' } : {}),
+            ...(requestOptions.prefer ? { Prefer: requestOptions.prefer } : {})
+        };
+        const response = await fetch(`${SUPABASE_CONFIG.url}/rest/v1/${path}`, {
+            method: requestOptions.method || 'GET',
+            headers,
+            body: requestOptions.body ? JSON.stringify(requestOptions.body) : undefined
+        });
+        if (response.status === 401 && retryAfterUnauthorized !== false) {
+            await getCloudAccessToken(true);
+            return cloudRequest(path, requestOptions, false);
+        }
+        const body = await readResponseBody(response);
+        if (!response.ok) {
+            throw new Error(getResponseError(body, response.status));
+        }
+        return body;
+    }
+
+    function updateCloudAccountUI() {
+        const signedIn = Boolean(cloudSession && cloudSession.user);
+        document.getElementById('cloudSignedOut').hidden = signedIn;
+        document.getElementById('cloudSignedIn').hidden = !signedIn;
+        document.getElementById('cloudAccount').textContent = signedIn
+            ? `បានចូលជា ${cloudSession.user.email || cloudSession.user.id}`
+            : '';
+    }
+
+    function assertCloudOwner() {
+        const ownerId = cloudSession && cloudSession.user && cloudSession.user.id;
+        if (!ownerId) {
+            throw new Error('សម័យចូលគណនីមិនមានព័ត៌មានអ្នកប្រើទេ។ សូមចូលគណនីម្ដងទៀត។');
+        }
+        const linkedOwner = localStorage.getItem(CLOUD_OWNER_KEY);
+        if (linkedOwner && linkedOwner !== ownerId) {
+            throw new Error('ឧបករណ៍នេះបានភ្ជាប់ទៅគណនី Supabase ផ្សេងរួចហើយ ដើម្បីការពារការលាយទិន្នន័យ។');
+        }
+        if (!linkedOwner) {
+            localStorage.setItem(CLOUD_OWNER_KEY, ownerId);
+        }
+        return ownerId;
+    }
+
+    function toCloudGuest(guest, ownerId) {
+        return {
+            id: guest.syncId,
+            owner_id: ownerId,
+            name: guest.name,
+            amount: Number(guest.amount),
+            currency: guest.currency === 'KHR' ? 'KHR' : 'USD',
+            payment_type: guest.paymentType,
+            address: guest.address || ''
+        };
+    }
+
+    function fromCloudGuest(row) {
+        return {
+            syncId: row.id,
+            id: String(row.guest_number).padStart(5, '0'),
+            name: row.name,
+            amount: String(row.amount),
+            currency: row.currency,
+            paymentType: row.payment_type,
+            address: row.address || ''
+        };
+    }
+
+    async function loadCloudGuests() {
+        const rows = await cloudRequest(
+            'guests?select=id,guest_number,name,amount,currency,payment_type,address&deleted_at=is.null&order=guest_number.asc'
+        );
+        if (!Array.isArray(rows)) {
+            throw new Error('Supabase បានផ្ញើទម្រង់បញ្ជីភ្ញៀវមិនត្រឹមត្រូវ។');
+        }
+        const syncedGuests = rows.map(fromCloudGuest);
+        syncQueue.forEach(operation => {
+            const existingIndex = syncedGuests.findIndex(guest => guest.syncId === operation.syncId);
+            if (operation.type === 'upsert') {
+                if (existingIndex === -1) {
+                    syncedGuests.push(operation.guest);
+                } else {
+                    syncedGuests[existingIndex] = operation.guest;
+                }
+            } else if (operation.type === 'delete' && existingIndex !== -1) {
+                syncedGuests.splice(existingIndex, 1);
+            }
+        });
+        guests = syncedGuests;
+        persistGuestData();
+        updateUI();
+    }
+
+    async function syncPendingGuestChanges(ownerId) {
+        while (syncQueue.length > 0) {
+            const operation = syncQueue[0];
+            if (operation.type === 'upsert') {
+                const result = await cloudRequest('guests?on_conflict=id', {
+                    method: 'POST',
+                    body: toCloudGuest(operation.guest, ownerId),
+                    prefer: 'resolution=merge-duplicates,return=representation'
+                });
+                if (!Array.isArray(result) || !result[0]) {
+                    throw new Error('មិនបានទទួលលេខរៀងពី Supabase ក្រោយរក្សាទុកទេ។');
+                }
+                const syncedGuest = guests.find(guest => guest.syncId === operation.syncId);
+                if (syncedGuest) {
+                    syncedGuest.id = String(result[0].guest_number).padStart(5, '0');
+                }
+            } else if (operation.type === 'delete') {
+                await cloudRequest(`guests?id=eq.${encodeURIComponent(operation.syncId)}`, {
+                    method: 'PATCH',
+                    body: { deleted_at: new Date().toISOString() },
+                    prefer: 'return=minimal'
+                });
+            } else {
+                throw new Error('មានសកម្មភាពសមកាលកម្មដែលកម្មវិធីមិនស្គាល់។');
+            }
+            syncQueue = syncQueue.filter(queuedOperation => queuedOperation !== operation);
+            persistGuestData();
+        }
+    }
+
+    async function syncWithSupabase() {
+        if (!cloudSession || !navigator.onLine) {
+            if (!cloudSession) {
+                setCloudSyncStatus('ទិន្នន័យរក្សាទុកក្នុងឧបករណ៍ — ចូលគណនីដើម្បីសមកាលកម្ម។');
+            } else {
+                setCloudSyncStatus('គ្មានអ៊ីនធឺណិត — ទិន្នន័យថ្មីរង់ចាំសមកាលកម្ម។');
+            }
+            return;
+        }
+        if (syncInProgress) {
+            syncRequestedAgain = true;
+            return;
+        }
+
+        syncInProgress = true;
+        setCloudSyncStatus('កំពុងសមកាលកម្មទិន្នន័យ...', '');
+        try {
+            const ownerId = assertCloudOwner();
+            const remoteGuests = await cloudRequest(
+                'guests?select=id,guest_number,deleted_at&order=guest_number.asc'
+            );
+            const legacyImports = syncQueue.filter(operation => operation.legacyImport);
+            const activeRemoteCount = remoteGuests.filter(guest => !guest.deleted_at).length;
+            if (activeRemoteCount > 0 && legacyImports.length > 0) {
+                const shouldMerge = confirm(
+                    `Supabase មានភ្ញៀវ ${activeRemoteCount} នាក់ ហើយឧបករណ៍នេះមានទិន្នន័យចាស់ ${legacyImports.length} នាក់។ បើបញ្ចូលបញ្ជីទាំងពីរ អាចមានឈ្មោះស្ទួន។ ចុច OK ដើម្បីបញ្ចូលបញ្ជីក្នុងឧបករណ៍នេះបន្ថែម ឬ Cancel ដើម្បីប្រើបញ្ជី Supabase ហើយរក្សាទុកច្បាប់ចម្លងទិន្នន័យចាស់ក្នុងឧបករណ៍។`
+                );
+                if (shouldMerge) {
+                    syncQueue.forEach(operation => {
+                        if (operation.legacyImport) {
+                            operation.legacyImport = false;
+                        }
+                    });
+                    persistGuestData();
+                } else {
+                    localStorage.setItem('weddingGuestsBeforeCloudSyncV1', JSON.stringify(
+                        guests.filter(guest => legacyImports.some(operation => operation.syncId === guest.syncId))
+                    ));
+                    syncQueue = syncQueue.filter(operation => !operation.legacyImport);
+                    persistGuestData();
+                }
+            }
+            await syncPendingGuestChanges(ownerId);
+            await loadCloudGuests();
+            setCloudSyncStatus(`បានសមកាលកម្មរួចរាល់ — ភ្ញៀវ ${guests.length} នាក់`, 'success');
+        } catch (error) {
+            console.error('Supabase sync failed:', error);
+            setCloudSyncStatus(`សមកាលកម្មមិនទាន់បាន៖ ${error.message} ទិន្នន័យនៅតែក្នុងឧបករណ៍។`, 'error');
+        } finally {
+            syncInProgress = false;
+            if (syncRequestedAgain) {
+                syncRequestedAgain = false;
+                syncWithSupabase();
+            }
+        }
+    }
+
+    async function signInToCloud(isSignUp) {
+        const email = document.getElementById('cloudEmail').value.trim();
+        const password = document.getElementById('cloudPassword').value;
+        if (!email || !password) {
+            setCloudSyncStatus('បញ្ចូលអ៊ីមែល និងពាក្យសម្ងាត់ជាមុនសិន។', 'error');
+            return;
+        }
+        if (!navigator.onLine) {
+            setCloudSyncStatus('ត្រូវការអ៊ីនធឺណិត ដើម្បីចូល ឬបង្កើតគណនី។', 'error');
+            return;
+        }
+
+        document.getElementById('cloudSignIn').disabled = true;
+        document.getElementById('cloudSignUp').disabled = true;
+        setCloudSyncStatus(isSignUp ? 'កំពុងបង្កើតគណនី...' : 'កំពុងចូលគណនី...', '');
+        try {
+            const result = isSignUp
+                ? await authRequest(
+                    `/signup?redirect_to=${encodeURIComponent(new URL('./', window.location.href).href)}`,
+                    { email, password }
+                )
+                : await authRequest('/token?grant_type=password', { email, password });
+            if (!result.access_token) {
+                setCloudSyncStatus('បានស្នើបង្កើតគណនី។ សូមពិនិត្យអ៊ីមែលដើម្បីបញ្ជាក់ រួចចូលគណនី។', 'success');
+                return;
+            }
+            const previousSession = cloudSession;
+            cloudSession = result;
+            try {
+                assertCloudOwner();
+                saveCloudSession(result);
+            } catch (error) {
+                cloudSession = previousSession;
+                throw error;
+            }
+            document.getElementById('cloudPassword').value = '';
+            await syncWithSupabase();
+        } catch (error) {
+            console.error('Supabase authentication failed:', error);
+            setCloudSyncStatus(`មិនអាចចូលគណនីបាន៖ ${error.message}`, 'error');
+        } finally {
+            document.getElementById('cloudSignIn').disabled = false;
+            document.getElementById('cloudSignUp').disabled = false;
+        }
+    }
+
+    async function signOutFromCloud() {
+        if (cloudSession && cloudSession.access_token && navigator.onLine) {
+            try {
+                await authRequest('/logout', {}, cloudSession.access_token);
+            } catch (error) {
+                console.error('Supabase sign-out request failed:', error);
+            }
+        }
+        clearCloudSession();
+        setCloudSyncStatus('បានចាកចេញ — ទិន្នន័យក្នុងឧបករណ៍មិនត្រូវបានលុបទេ។', '');
+    }
 
     function setDisplayStatus(message) {
         document.getElementById('displayStatus').textContent = message;
@@ -154,6 +541,14 @@ let guests = JSON.parse(localStorage.getItem('weddingGuestsV2')) || [];
     }
 
     document.getElementById('openGuestDisplay').addEventListener('click', openGuestDisplay);
+    document.getElementById('cloudSignIn').addEventListener('click', () => signInToCloud(false));
+    document.getElementById('cloudSignUp').addEventListener('click', () => signInToCloud(true));
+    document.getElementById('cloudSignOut').addEventListener('click', signOutFromCloud);
+    document.getElementById('cloudPassword').addEventListener('keydown', event => {
+        if (event.key === 'Enter') {
+            signInToCloud(false);
+        }
+    });
     document.getElementById('guestName').addEventListener('input', previewGuestOnDisplay);
     document.getElementById('amount').addEventListener('input', previewGuestOnDisplay);
     document.getElementById('address').addEventListener('input', previewGuestOnDisplay);
@@ -304,6 +699,7 @@ let guests = JSON.parse(localStorage.getItem('weddingGuestsV2')) || [];
             return;
         }
 
+        showView('input');
         document.getElementById('guestId').value = guest.id;
         document.getElementById('guestName').value = guest.name;
         document.getElementById('amount').value = guest.amount;
@@ -326,6 +722,52 @@ let guests = JSON.parse(localStorage.getItem('weddingGuestsV2')) || [];
         clearGuestDisplay();
     }
 
+    function showView(viewName) {
+        const panels = Array.from(document.querySelectorAll('[data-view-panel]'));
+        const selectedPanel = panels.find(panel => panel.dataset.viewPanel === viewName);
+        if (!selectedPanel) {
+            console.error('Unknown application view:', viewName);
+            return;
+        }
+
+        panels.forEach(panel => {
+            panel.hidden = panel !== selectedPanel;
+        });
+        document.querySelectorAll('[data-view-target]').forEach(button => {
+            const isActive = button.dataset.viewTarget === viewName;
+            button.classList.toggle('is-active', isActive);
+            if (isActive) {
+                button.setAttribute('aria-current', 'page');
+            } else {
+                button.removeAttribute('aria-current');
+            }
+        });
+
+        if (viewName === 'guest-list') {
+            renderTable();
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function setSidebarCollapsed(isCollapsed) {
+        const appShell = document.querySelector('.app-shell');
+        const menuToggle = document.getElementById('menuToggle');
+        appShell.classList.toggle('is-sidebar-collapsed', isCollapsed);
+        menuToggle.setAttribute('aria-expanded', String(!isCollapsed));
+        document.getElementById('menuToggleLabel').textContent = isCollapsed ? 'បើកមីនុយ' : 'បិទមីនុយ';
+    }
+
+    document.getElementById('menuToggle').addEventListener('click', () => {
+        const isCollapsed = document.querySelector('.app-shell').classList.contains('is-sidebar-collapsed');
+        setSidebarCollapsed(!isCollapsed);
+    });
+    document.querySelectorAll('[data-view-target]').forEach(button => {
+        button.addEventListener('click', () => {
+            showView(button.dataset.viewTarget);
+            setSidebarCollapsed(true);
+            document.getElementById('menuToggle').focus();
+        });
+    });
     updateEditPinButton();
 
     function generateNextId() {
@@ -381,8 +823,14 @@ let guests = JSON.parse(localStorage.getItem('weddingGuestsV2')) || [];
     document.getElementById('guestForm').addEventListener('submit', function(e) {
         e.preventDefault();
 
+        const previousGuests = guests.slice();
+        const previousQueue = syncQueue.slice();
+        const existingGuest = editingGuestId
+            ? guests.find(guest => guest.id === editingGuestId)
+            : null;
         const newGuest = {
             id: document.getElementById('guestId').value,
+            syncId: existingGuest ? existingGuest.syncId : createSyncId(),
             name: document.getElementById('guestName').value.trim(),
             amount: document.getElementById('amount').value,
             currency: document.getElementById('currency').value,
@@ -397,24 +845,19 @@ let guests = JSON.parse(localStorage.getItem('weddingGuestsV2')) || [];
                 return;
             }
 
-            const previousGuest = guests[guestIndex];
             guests[guestIndex] = newGuest;
-            try {
-                localStorage.setItem('weddingGuestsV2', JSON.stringify(guests));
-            } catch (error) {
-                guests[guestIndex] = previousGuest;
-                alert('មិនអាចរក្សាទុកការកែប្រែបានទេ។ សូមពិនិត្យការកំណត់ទំហំផ្ទុករបស់ browser។');
-                return;
-            }
         } else {
             guests.push(newGuest);
-            try {
-                localStorage.setItem('weddingGuestsV2', JSON.stringify(guests));
-            } catch (error) {
-                guests.pop();
-                alert('មិនអាចរក្សាទុកទិន្នន័យបានទេ។ សូមពិនិត្យការកំណត់ទំហំផ្ទុករបស់ browser។');
-                return;
-            }
+        }
+
+        enqueueGuestUpsert(newGuest, false);
+        try {
+            persistGuestData();
+        } catch (error) {
+            guests = previousGuests;
+            syncQueue = previousQueue;
+            alert('មិនអាចរក្សាទុកទិន្នន័យក្នុងឧបករណ៍បានទេ។ សូមពិនិត្យទំហំផ្ទុក browser។');
+            return;
         }
 
         editingGuestId = null;
@@ -428,6 +871,7 @@ let guests = JSON.parse(localStorage.getItem('weddingGuestsV2')) || [];
         document.getElementById('guestName').focus();
 
         updateUI();
+        syncWithSupabase();
     });
 
     function renderTable() {
@@ -465,9 +909,25 @@ let guests = JSON.parse(localStorage.getItem('weddingGuestsV2')) || [];
 
     function deleteGuest(id) {
         if (confirm('តើអ្នកពិតជាចង់លុបទិន្នន័យលេខរៀង ' + id + ' មែនទេ?')) {
+            const guest = guests.find(item => item.id === id);
+            if (!guest) {
+                alert('រកមិនឃើញទិន្នន័យសម្រាប់លុបទេ។ សូមផ្ទុកបញ្ជីឡើងវិញ។');
+                return;
+            }
+            const previousGuests = guests.slice();
+            const previousQueue = syncQueue.slice();
             guests = guests.filter(g => g.id !== id);
-            localStorage.setItem('weddingGuestsV2', JSON.stringify(guests));
+            enqueueGuestDelete(guest.syncId);
+            try {
+                persistGuestData();
+            } catch (error) {
+                guests = previousGuests;
+                syncQueue = previousQueue;
+                alert('មិនអាចលុបទិន្នន័យក្នុងឧបករណ៍បានទេ។ សូមពិនិត្យទំហំផ្ទុក browser។');
+                return;
+            }
             updateUI();
+            syncWithSupabase();
         }
     }
 
@@ -528,3 +988,24 @@ let guests = JSON.parse(localStorage.getItem('weddingGuestsV2')) || [];
 
     updateUI();
     registerServiceWorker();
+    updateCloudAccountUI();
+    if (cloudSession) {
+        syncWithSupabase();
+    } else {
+        setCloudSyncStatus('ទិន្នន័យរក្សាទុកក្នុងឧបករណ៍ — ចូលគណនីដើម្បីសមកាលកម្ម។');
+    }
+
+    window.addEventListener('online', syncWithSupabase);
+    window.addEventListener('offline', () => {
+        setCloudSyncStatus('គ្មានអ៊ីនធឺណិត — ទិន្នន័យថ្មីរង់ចាំសមកាលកម្ម។');
+    });
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) {
+            syncWithSupabase();
+        }
+    });
+    window.setInterval(() => {
+        if (!document.hidden && cloudSession) {
+            syncWithSupabase();
+        }
+    }, 15000);
