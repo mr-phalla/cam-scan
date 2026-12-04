@@ -326,6 +326,9 @@ input[readonly] {
 
 .form-actions {
     display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    column-gap: 24px;
     gap: 18px;
     margin-top: 24px;
     padding-top: 20px;
@@ -341,10 +344,9 @@ input[readonly] {
 .secondary-actions {
     display: flex;
     align-items: center;
-    gap: 12px;
+    min-width: 0;
+    gap: 14px;
     flex-wrap: wrap;
-    padding-top: 16px;
-    border-top: 1px solid #f0ebe5;
 }
 
 button {
@@ -514,6 +516,15 @@ tbody tr:hover {
 @media (max-width: 900px) {
     .summary-cards {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .form-actions {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .secondary-actions {
+        padding-top: 16px;
+        border-top: 1px solid #f0ebe5;
     }
 }
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wedding-guest-shell-v6'; // Increment when cached app assets change.
+const CACHE_NAME = 'wedding-guest-shell-v8'; // Increment when cached app assets change.
 const APP_SHELL = [
     './index.html',
     './style.css',

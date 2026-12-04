@@ -16,6 +16,8 @@ let guests = JSON.parse(localStorage.getItem('weddingGuestsV2')) || [];
             return;
         }
 
+        const appScript = document.querySelector('script[src]');
+        const guestStylesheetUrl = new URL('guest-display.css', appScript.src).href;
         window.clearTimeout(guestDisplayResetTimer);
         guestDisplayResetTimer = null;
         guestDisplayWindow = displayWindow;
@@ -28,7 +30,7 @@ let guests = JSON.parse(localStorage.getItem('weddingGuestsV2')) || [];
                 <meta charset="UTF-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1.0">
                 <title>ស្វាគមន៍ពិធីមង្គលការ</title>
-                <link rel="stylesheet" href="${new URL('guest-display.css', window.location.href).href}">
+                <link rel="stylesheet" href="${guestStylesheetUrl}">
             </head>
             <body>
                 <main>
@@ -59,6 +61,9 @@ let guests = JSON.parse(localStorage.getItem('weddingGuestsV2')) || [];
                 </main>
             </body>
             </html>`);
+        displayDocument.querySelector('link[rel="stylesheet"]').addEventListener('error', () => {
+            setDisplayStatus('មិនអាចផ្ទុក CSS អេក្រង់ភ្ញៀវបានទេ — សូមបញ្ចូល guest-display.css ពេល deploy');
+        });
         displayDocument.close();
         setDisplayStatus('អេក្រង់ភ្ញៀវបានបើក — អូសទៅអេក្រង់ទី២ ហើយចុច F11');
         previewGuestOnDisplay();
