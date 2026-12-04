@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ប្រព័ន្ធកត់ត្រាឈ្មោះភ្ញៀវមង្គលការ (Offline)</title>
+    <meta name="theme-color" content="#542f3e">
+    <meta name="description" content="កម្មវិធីកត់ត្រាភ្ញៀវ និងចំណងដៃមង្គលការ ដែលអាចប្រើក្រៅបណ្ដាញបាន។">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="សៀវភៅចំណងដៃ">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="manifest" href="./manifest.json">
+    <link rel="apple-touch-icon" href="./icon-192.png">
+    <link rel="icon" href="./icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <p class="eyebrow">សៀវភៅចំណងដៃមង្គលការ</p>
+        <h1>តារាងកត់ត្រាឈ្មោះភ្ញៀវចូលរួមពិធីមង្គលការ</h1>
+        <p class="header-subtitle">កត់ត្រាភ្ញៀវ និងតាមដានចំណងដៃបានងាយស្រួល</p>
+    </header>
+
+    <!-- ផ្នែកសង្ខេបទិន្នន័យ -->
+    <div class="summary-cards">
+        <div class="card">
+            <h3>ចំនួនភ្ញៀវ និងសរុបរួម</h3>
+            <p id="totalGuests">០ នាក់</p>
+            <p class="usd-text" id="grandTotalUSD">សរុបដុល្លារ៖ $0</p>
+            <p class="khr-text" id="grandTotalKHR">សរុបរៀល៖ 0 ៛</p>
+        </div>
+        <div class="card">
+            <h3>សាច់ប្រាក់សុទ្ធ (Cash)</h3>
+            <p class="usd-text" id="cashUSD">ដុល្លារ៖ $0</p>
+            <p class="khr-text" id="cashKHR">រៀល៖ 0 ៛</p>
+        </div>
+        <div class="card">
+            <h3>តាម ABA</h3>
+            <p class="usd-text" id="abaUSD">ដុល្លារ៖ $0</p>
+            <p class="khr-text" id="abaKHR">រៀល៖ 0 ៛</p>
+        </div>
+        <div class="card">
+            <h3>តាម ACLEDA</h3>
+            <p class="usd-text" id="acledaUSD">ដុល្លារ៖ $0</p>
+            <p class="khr-text" id="acledaKHR">រៀល៖ 0 ៛</p>
+        </div>
+    </div>
+
+    <!-- ផ្នែកបញ្ចូលទិន្នន័យ -->
+    <div class="form-section">
+        <div class="section-heading">
+            <div>
+                <h2>បញ្ចូលព័ត៌មានភ្ញៀវ</h2>
+                <p>បំពេញព័ត៌មានខាងក្រោម រួចចុចរក្សាទុក</p>
+            </div>
+            <div class="section-meta">
+                <span class="offline-badge">● ប្រើប្រាស់ក្រៅបណ្ដាញ</span>
+                <p class="pwa-note" id="pwaNote" role="status" hidden></p>
+            </div>
+        </div>
+        <form id="guestForm">
+            <fieldset class="form-block">
+                <legend>ព័ត៌មានភ្ញៀវ</legend>
+                <div class="form-grid form-grid--guest">
+                    <div class="form-group">
+                        <label for="guestId">លេខរៀង (ស្វ័យប្រវត្តិ)</label>
+                        <input type="text" id="guestId" readonly>
+                    </div>
+                    <div class="form-group form-group--name">
+                        <label for="guestName">ឈ្មោះភ្ញៀវ *</label>
+                        <input type="text" id="guestName" placeholder="បញ្ចូលឈ្មោះភ្ញៀវ..." required>
+                    </div>
+                </div>
+            </fieldset>
+            <fieldset class="form-block">
+                <legend>ព័ត៌មានចំណងដៃ</legend>
+                <div class="form-grid form-grid--gift">
+                    <div class="form-group">
+                        <label for="amount">ចំនួនចំណងដៃ *</label>
+                        <div class="amount-row">
+                            <input type="number" id="amount" placeholder="ឧ. 50 ឬ 100000" step="any" required>
+                            <select id="currency" aria-label="រូបិយប័ណ្ណ">
+                                <option value="KHR">រៀល (៛)</option>
+                                <option value="USD">ដុល្លារ ($)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="paymentType">វិធីទទួលចំណងដៃ</label>
+                        <select id="paymentType">
+                            <option value="សាច់ប្រាក់សុទ្ធ">សាច់ប្រាក់សុទ្ធ (Cash)</option>
+                            <option value="ABA">ABA</option>
+                            <option value="ACLEDA">ACLEDA</option>
+                        </select>
+                    </div>
+                </div>
+            </fieldset>
+            <fieldset class="form-block">
+                <legend>ព័ត៌មានបន្ថែម (មិនចាំបាច់)</legend>
+                <div class="form-grid form-grid--optional">
+                    <div class="form-group">
+                        <label for="address">អាសយដ្ឋាន</label>
+                        <input type="text" id="address" placeholder="ភូមិ/ឃុំ/ខេត្ត...">
+                    </div>
+                    <div class="form-group">
+                        <label for="note">កំណត់ចំណាំ</label>
+                        <input type="text" id="note" placeholder="ព័ត៌មានបន្ថែមផ្សេងៗ...">
+                    </div>
+                </div>
+            </fieldset>
+            <div class="btn-group">
+                <button type="submit" class="btn-save" id="saveGuestButton">រក្សាទុកទិន្នន័យ</button>
+                <button type="button" class="btn-cancel" id="cancelEditButton" hidden>បោះបង់ការកែប្រែ</button>
+                <button type="button" class="btn-export" onclick="exportToCSV()">ទាញយកជា Excel (CSV)</button>
+                <button type="button" class="btn-display" id="openGuestDisplay">បើកអេក្រង់ភ្ញៀវ</button>
+                <button type="button" class="btn-pin" id="configureEditPin">កំណត់លេខកូដកែប្រែ</button>
+                <span class="display-status" id="displayStatus" role="status">អេក្រង់ភ្ញៀវមិនទាន់បើក</span>
+            </div>
+        </form>
+    </div>
+
+    <!-- ផ្នែកបង្ហាញតារាងទិន្នន័យ -->
+    <div class="table-section">
+        <div class="table-toolbar">
+            <div class="section-heading">
+                <div>
+                    <h2>បញ្ជីភ្ញៀវ</h2>
+                    <p>ស្វែងរក និងពិនិត្យព័ត៌មានភ្ញៀវដែលបានកត់ត្រា</p>
+                </div>
+            </div>
+            <input type="text" id="searchInput" class="search-bar" placeholder="ស្វែងរកតាមឈ្មោះ លេខរៀង ឬអាសយដ្ឋាន..." onkeyup="renderTable()">
+        </div>
+        <div class="table-scroll">
+            <table>
+                <thead>
+                    <tr>
+                        <th>លេខរៀង</th>
+                        <th>ឈ្មោះភ្ញៀវ</th>
+                        <th>ចំនួនទឹកប្រាក់</th>
+                        <th>រូបិយប័ណ្ណ</th>
+                        <th>ការទូទាត់</th>
+                        <th>អាសយដ្ឋាន</th>
+                        <th>សម្គាល់</th>
+                        <th>សកម្មភាព</th>
+                    </tr>
+                </thead>
+                <tbody id="guestTableBody">
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script src="./app.js" defer></script>
+</body>
+</html>

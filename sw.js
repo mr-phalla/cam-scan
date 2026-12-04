@@ -1,10 +1,10 @@
-const CACHE_NAME = 'wedding-guest-shell-v4'; // Increment when cached app assets change.
+const CACHE_NAME = 'wedding-guest-shell-v6'; // Increment when cached app assets change.
 const APP_SHELL = [
-    './wedding_guest.html',
-    './styles.css',
+    './index.html',
+    './style.css',
     './app.js',
     './guest-display.css',
-    './manifest.webmanifest',
+    './manifest.json',
     './icon.svg',
     './icon-192.png',
     './icon-512.png'
@@ -48,7 +48,7 @@ self.addEventListener('fetch', event => {
                 return response;
             } catch (error) {
                 const cachedPage = await cache.match(request)
-                    || await cache.match(new URL('./wedding_guest.html', self.registration.scope).href);
+                    || await cache.match(new URL('./index.html', self.registration.scope).href);
                 if (cachedPage) {
                     return cachedPage;
                 }
