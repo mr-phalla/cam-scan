@@ -286,7 +286,7 @@ let guests = JSON.parse(localStorage.getItem('weddingGuestsV2')) || [];
             return;
         }
 
-        const formHasUnsavedInput = ['guestName', 'amount', 'address', 'note'].some(id =>
+        const formHasUnsavedInput = ['guestName', 'amount', 'address'].some(id =>
             document.getElementById(id).value.trim()
         );
         if (formHasUnsavedInput && !confirm('ព័ត៌មានដែលកំពុងបញ្ចូលនឹងត្រូវលុបចោល។ តើបន្តកែប្រែមែនទេ?')) {
@@ -305,7 +305,6 @@ let guests = JSON.parse(localStorage.getItem('weddingGuestsV2')) || [];
         document.getElementById('currency').value = guest.currency === 'KHR' ? 'KHR' : 'USD';
         document.getElementById('paymentType').value = guest.paymentType;
         document.getElementById('address').value = guest.address || '';
-        document.getElementById('note').value = guest.note || '';
         editingGuestId = guest.id;
         document.getElementById('saveGuestButton').textContent = 'រក្សាទុកការកែប្រែ';
         document.getElementById('cancelEditButton').hidden = false;
@@ -383,8 +382,7 @@ let guests = JSON.parse(localStorage.getItem('weddingGuestsV2')) || [];
             amount: document.getElementById('amount').value,
             currency: document.getElementById('currency').value,
             paymentType: document.getElementById('paymentType').value,
-            address: document.getElementById('address').value.trim(),
-            note: document.getElementById('note').value.trim()
+            address: document.getElementById('address').value.trim()
         };
 
         if (editingGuestId) {
@@ -422,7 +420,6 @@ let guests = JSON.parse(localStorage.getItem('weddingGuestsV2')) || [];
         document.getElementById('guestName').value = '';
         document.getElementById('amount').value = '';
         document.getElementById('address').value = '';
-        document.getElementById('note').value = '';
         document.getElementById('guestName').focus();
 
         updateUI();
@@ -450,7 +447,6 @@ let guests = JSON.parse(localStorage.getItem('weddingGuestsV2')) || [];
                 <td>${currLabel}</td>
                 <td>${guest.paymentType}</td>
                 <td>${guest.address || '-'}</td>
-                <td>${guest.note || '-'}</td>
                 <td>
                     <div class="row-actions">
                         <button type="button" class="btn-edit" onclick="editGuest('${guest.id}')">កែប្រែ</button>
@@ -477,7 +473,7 @@ let guests = JSON.parse(localStorage.getItem('weddingGuestsV2')) || [];
         }
 
         let csvContent = "\uFEFF";
-        csvContent += "លេខរៀង,ឈ្មោះភ្ញៀវ,ចំនួនទឹកប្រាក់,រូបិយប័ណ្ណ,ប្រភេទការទូទាត់,អាសយដ្ឋាន,ផ្សេងៗ/សម្គាល់\n";
+        csvContent += "លេខរៀង,ឈ្មោះភ្ញៀវ,ចំនួនទឹកប្រាក់,រូបិយប័ណ្ណ,ប្រភេទការទូទាត់,អាសយដ្ឋាន\n";
 
         guests.forEach(g => {
             const currLabel = g.currency === 'KHR' ? 'រៀល' : 'ដុល្លារ';
@@ -487,8 +483,7 @@ let guests = JSON.parse(localStorage.getItem('weddingGuestsV2')) || [];
                 g.amount,
                 `"${currLabel}"`,
                 `"${g.paymentType}"`,
-                `"${(g.address || '').replace(/"/g, '""')}"`,
-                `"${(g.note || '').replace(/"/g, '""')}"`
+                `"${(g.address || '').replace(/"/g, '""')}"`
             ].join(",");
             csvContent += row + "\n";
         });

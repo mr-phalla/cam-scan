@@ -252,9 +252,12 @@ header h1::after {
     grid-template-columns: minmax(145px, .7fr) minmax(0, 2fr);
 }
 
-.form-grid--gift,
-.form-grid--optional {
+.form-grid--gift {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.form-grid--address {
+    grid-template-columns: minmax(0, 1fr);
 }
 
 .form-group {
@@ -321,12 +324,26 @@ input[readonly] {
     font-weight: 700;
 }
 
-.btn-group {
+.form-actions {
+    display: grid;
+    gap: 18px;
+    margin-top: 24px;
+    padding-top: 20px;
+    border-top: 1px solid #f0ebe5;
+}
+
+.primary-actions {
     display: flex;
-    gap: 11px;
+    align-items: center;
+    gap: 12px;
+}
+
+.secondary-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
     flex-wrap: wrap;
-    margin-top: 22px;
-    padding-top: 19px;
+    padding-top: 16px;
     border-top: 1px solid #f0ebe5;
 }
 
@@ -352,10 +369,11 @@ button:focus-visible {
 }
 
 .btn-save {
+    min-height: 52px;
+    min-width: 220px;
     background: var(--plum);
     color: white;
     box-shadow: 0 5px 12px rgba(84, 47, 62, .16);
-    min-width: 180px;
 }
 
 .btn-save:hover {
@@ -396,8 +414,11 @@ button:focus-visible {
 
 .display-status {
     align-self: center;
+    max-width: 260px;
+    margin-left: auto;
     color: var(--muted);
     font-size: 12px;
+    text-align: right;
 }
 
 .btn-delete {
@@ -579,24 +600,37 @@ tbody tr:hover {
         padding: 10px 12px 15px;
     }
 
-    .btn-group {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 9px;
+    .primary-actions {
+        align-items: stretch;
+        flex-direction: column;
     }
 
-    .btn-group button {
+    .primary-actions button {
         width: 100%;
         min-width: 0;
         padding: 9px 10px;
     }
 
-    .btn-group .btn-save,
+    .secondary-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 9px;
+    }
+
+    .secondary-actions button {
+        width: 100%;
+        min-width: 0;
+        padding: 9px 10px;
+    }
+
+    .secondary-actions .btn-pin,
     .display-status {
         grid-column: 1 / -1;
     }
 
     .display-status {
+        max-width: none;
+        margin-left: 0;
         text-align: center;
     }
 

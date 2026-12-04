@@ -98,25 +98,25 @@
                 </div>
             </fieldset>
             <fieldset class="form-block">
-                <legend>ព័ត៌មានបន្ថែម (មិនចាំបាច់)</legend>
-                <div class="form-grid form-grid--optional">
+                <legend>អាសយដ្ឋាន (មិនចាំបាច់)</legend>
+                <div class="form-grid form-grid--address">
                     <div class="form-group">
                         <label for="address">អាសយដ្ឋាន</label>
                         <input type="text" id="address" placeholder="ភូមិ/ឃុំ/ខេត្ត...">
                     </div>
-                    <div class="form-group">
-                        <label for="note">កំណត់ចំណាំ</label>
-                        <input type="text" id="note" placeholder="ព័ត៌មានបន្ថែមផ្សេងៗ...">
-                    </div>
                 </div>
             </fieldset>
-            <div class="btn-group">
-                <button type="submit" class="btn-save" id="saveGuestButton">រក្សាទុកទិន្នន័យ</button>
-                <button type="button" class="btn-cancel" id="cancelEditButton" hidden>បោះបង់ការកែប្រែ</button>
-                <button type="button" class="btn-export" onclick="exportToCSV()">ទាញយកជា Excel (CSV)</button>
-                <button type="button" class="btn-display" id="openGuestDisplay">បើកអេក្រង់ភ្ញៀវ</button>
-                <button type="button" class="btn-pin" id="configureEditPin">កំណត់លេខកូដកែប្រែ</button>
-                <span class="display-status" id="displayStatus" role="status">អេក្រង់ភ្ញៀវមិនទាន់បើក</span>
+            <div class="form-actions">
+                <div class="primary-actions">
+                    <button type="submit" class="btn-save" id="saveGuestButton">រក្សាទុកទិន្នន័យ</button>
+                    <button type="button" class="btn-cancel" id="cancelEditButton" hidden>បោះបង់ការកែប្រែ</button>
+                </div>
+                <div class="secondary-actions" aria-label="មុខងារបន្ថែម">
+                    <button type="button" class="btn-export" onclick="exportToCSV()">ទាញយកជា Excel (CSV)</button>
+                    <button type="button" class="btn-display" id="openGuestDisplay">បើកអេក្រង់ភ្ញៀវ</button>
+                    <button type="button" class="btn-pin" id="configureEditPin">កំណត់លេខកូដកែប្រែ</button>
+                    <span class="display-status" id="displayStatus" role="status">អេក្រង់ភ្ញៀវមិនទាន់បើក</span>
+                </div>
             </div>
         </form>
     </div>
@@ -142,7 +142,6 @@
                         <th>រូបិយប័ណ្ណ</th>
                         <th>ការទូទាត់</th>
                         <th>អាសយដ្ឋាន</th>
-                        <th>សម្គាល់</th>
                         <th>សកម្មភាព</th>
                     </tr>
                 </thead>
