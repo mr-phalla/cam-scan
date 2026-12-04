@@ -1,0 +1,33 @@
+{
+  "id": "./wedding_guest.html",
+  "name": "ប្រព័ន្ធកត់ត្រាឈ្មោះភ្ញៀវមង្គលការ",
+  "short_name": "សៀវភៅចំណងដៃ",
+  "description": "កម្មវិធីកត់ត្រាភ្ញៀវ និងចំណងដៃមង្គលការ ដែលអាចប្រើក្រៅបណ្ដាញបាន។",
+  "lang": "km",
+  "start_url": "./wedding_guest.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f7f4ef",
+  "theme_color": "#542f3e",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
