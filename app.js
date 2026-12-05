@@ -221,6 +221,14 @@ let syncRequestedAgain = false;
         };
     }
 
+    async function loadCloudDeletedGuestIds() {
+        const rows = await cloudRequest('guest_deletions?select=guest_id');
+        if (!Array.isArray(rows)) {
+            throw new Error('Supabase បានផ្ញើទម្រង់បញ្ជីការលុបទិន្នន័យមិនត្រឹមត្រូវ។');
+        }
+        return new Set(rows.map(row => row.guest_id));
+    }
+
     async function loadCloudGuests() {
         const rows = await cloudRequest(
             'guests?select=id,guest_number,name,amount,currency,payment_type,address&deleted_at=is.null&order=guest_number.asc'
@@ -228,7 +236,13 @@ let syncRequestedAgain = false;
         if (!Array.isArray(rows)) {
             throw new Error('Supabase បានផ្ញើទម្រង់បញ្ជីភ្ញៀវមិនត្រឹមត្រូវ។');
         }
-        const syncedGuests = rows.map(fromCloudGuest);
+        const deletedGuestIds = await loadCloudDeletedGuestIds();
+        const syncedGuests = rows
+            .filter(row => !deletedGuestIds.has(row.id))
+            .map(fromCloudGuest);
+        syncQueue = syncQueue.filter(operation => (
+            operation.type !== 'upsert' || !deletedGuestIds.has(operation.syncId)
+        ));
         syncQueue.forEach(operation => {
             const existingIndex = syncedGuests.findIndex(guest => guest.syncId === operation.syncId);
             if (operation.type === 'upsert') {
@@ -241,7 +255,7 @@ let syncRequestedAgain = false;
                 syncedGuests.splice(existingIndex, 1);
             }
         });
-        guests = syncedGuests;
+        guests = syncedGuests.filter(guest => !deletedGuestIds.has(guest.syncId));
         persistGuestData();
         updateUI();
     }
@@ -263,9 +277,13 @@ let syncRequestedAgain = false;
                     syncedGuest.id = String(result[0].guest_number).padStart(5, '0');
                 }
             } else if (operation.type === 'delete') {
+                await cloudRequest('guest_deletions?on_conflict=guest_id', {
+                    method: 'POST',
+                    body: { guest_id: operation.syncId, owner_id: ownerId },
+                    prefer: 'resolution=merge-duplicates,return=minimal'
+                });
                 await cloudRequest(`guests?id=eq.${encodeURIComponent(operation.syncId)}`, {
-                    method: 'PATCH',
-                    body: { deleted_at: new Date().toISOString() },
+                    method: 'DELETE',
                     prefer: 'return=minimal'
                 });
             } else {
@@ -294,6 +312,16 @@ let syncRequestedAgain = false;
         setCloudSyncStatus('កំពុងសមកាលកម្មទិន្នន័យ...', '');
         try {
             const ownerId = assertCloudOwner();
+            const deletedGuestIds = await loadCloudDeletedGuestIds();
+            const previousQueueLength = syncQueue.length;
+            const previousGuestCount = guests.length;
+            syncQueue = syncQueue.filter(operation => (
+                operation.type !== 'upsert' || !deletedGuestIds.has(operation.syncId)
+            ));
+            guests = guests.filter(guest => !deletedGuestIds.has(guest.syncId));
+            if (syncQueue.length !== previousQueueLength || guests.length !== previousGuestCount) {
+                persistGuestData();
+            }
             const remoteGuests = await cloudRequest(
                 'guests?select=id,guest_number,deleted_at&order=guest_number.asc'
             );

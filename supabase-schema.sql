@@ -15,7 +15,23 @@ create table if not exists public.guests (
 create index if not exists guests_owner_number_idx
     on public.guests (owner_id, guest_number);
 
+create table if not exists public.guest_deletions (
+    guest_id uuid primary key,
+    owner_id uuid not null references auth.users (id) on delete cascade,
+    deleted_at timestamptz not null default now()
+);
+
+insert into public.guest_deletions (guest_id, owner_id, deleted_at)
+select id, owner_id, deleted_at
+from public.guests
+where deleted_at is not null
+on conflict (guest_id) do nothing;
+
+delete from public.guests
+where deleted_at is not null;
+
 alter table public.guests enable row level security;
+alter table public.guest_deletions enable row level security;
 
 drop policy if exists "Guests are readable by their owner" on public.guests;
 create policy "Guests are readable by their owner"
@@ -33,6 +49,51 @@ create policy "Guests are updatable by their owner"
     using ((select auth.uid()) = owner_id)
     with check ((select auth.uid()) = owner_id);
 
+drop policy if exists "Guests are deletable by their owner" on public.guests;
+create policy "Guests are deletable by their owner"
+    on public.guests for delete to authenticated
+    using ((select auth.uid()) = owner_id);
+
+drop policy if exists "Guest deletions are readable by their owner" on public.guest_deletions;
+create policy "Guest deletions are readable by their owner"
+    on public.guest_deletions for select to authenticated
+    using ((select auth.uid()) = owner_id);
+
+drop policy if exists "Guest deletions are insertable by their owner" on public.guest_deletions;
+create policy "Guest deletions are insertable by their owner"
+    on public.guest_deletions for insert to authenticated
+    with check ((select auth.uid()) = owner_id);
+
+drop policy if exists "Guest deletions are updatable by their owner" on public.guest_deletions;
+create policy "Guest deletions are updatable by their owner"
+    on public.guest_deletions for update to authenticated
+    using ((select auth.uid()) = owner_id)
+    with check ((select auth.uid()) = owner_id);
+
+create or replace function public.prevent_deleted_guest_resurrection()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+    if exists (
+        select 1
+        from public.guest_deletions as deletion
+        where deletion.guest_id = new.id
+          and deletion.owner_id = new.owner_id
+    ) then
+        raise exception 'This guest has been deleted and cannot be restored.';
+    end if;
+    return new;
+end;
+$$;
+
+drop trigger if exists guests_prevent_deleted_resurrection on public.guests;
+create trigger guests_prevent_deleted_resurrection
+    before insert or update on public.guests
+    for each row execute function public.prevent_deleted_guest_resurrection();
+
 create or replace function public.set_guest_updated_at()
 returns trigger
 language plpgsql
@@ -48,5 +109,6 @@ create trigger guests_set_updated_at
     before update on public.guests
     for each row execute function public.set_guest_updated_at();
 
-grant select, insert, update on public.guests to authenticated;
+grant select, insert, update, delete on public.guests to authenticated;
 grant usage, select on sequence public.guests_guest_number_seq to authenticated;
+grant select, insert, update on public.guest_deletions to authenticated;
