@@ -12,7 +12,7 @@
     <link rel="manifest" href="./manifest.json">
     <link rel="apple-touch-icon" href="./icon-192.png">
     <link rel="icon" href="./icon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="./style.css?v=18">
+    <link rel="stylesheet" href="./style.css?v=25">
 </head>
 <body>
 
@@ -26,20 +26,20 @@
             </div>
         </div>
         <nav class="sidebar-nav" aria-label="មីនុយកម្មវិធី">
-            <button type="button" class="nav-link is-active" data-view-target="dashboard" aria-controls="dashboardView" aria-current="page">
-                <span class="nav-icon" aria-hidden="true">⌂</span>
+            <button type="button" class="nav-link is-active" data-view-target="dashboard" aria-label="Dashboard — សង្ខេបទិន្នន័យ" aria-controls="dashboardView" aria-current="page">
+                <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="m3.5 10 8.5-7 8.5 7v10.5h-6v-7h-5v7h-6V10Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
                 <span class="nav-copy"><strong>Dashboard</strong><small>សង្ខេបទិន្នន័យ</small></span>
             </button>
-            <button type="button" class="nav-link" data-view-target="input" aria-controls="inputView">
-                <span class="nav-icon" aria-hidden="true">＋</span>
+            <button type="button" class="nav-link" data-view-target="input" aria-label="Input Guest — បញ្ចូលភ្ញៀវ" aria-controls="inputView">
+                <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
                 <span class="nav-copy"><strong>Input Guest</strong><small>បញ្ចូលភ្ញៀវ</small></span>
             </button>
-            <button type="button" class="nav-link" data-view-target="guest-list" aria-controls="guestListView">
-                <span class="nav-icon" aria-hidden="true">☷</span>
+            <button type="button" class="nav-link" data-view-target="guest-list" aria-label="Guest List — បញ្ជីភ្ញៀវ" aria-controls="guestListView">
+                <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
                 <span class="nav-copy"><strong>Guest List</strong><small>បញ្ជីភ្ញៀវ</small></span>
             </button>
-            <button type="button" class="nav-link" data-view-target="settings" aria-controls="settingsView">
-                <span class="nav-icon" aria-hidden="true">⚙</span>
+            <button type="button" class="nav-link" data-view-target="settings" aria-label="Settings — ការកំណត់" aria-controls="settingsView">
+                <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z" stroke="currentColor" stroke-width="1.8"/><path d="m19.4 15 .1.1 1.1.9-1.6 2.8-1.4-.6a7.9 7.9 0 0 1-1.6.9l-.2 1.5h-3.2l-.2-1.5a7.9 7.9 0 0 1-1.6-.9l-1.4.6-1.6-2.8 1.1-.9a7 7 0 0 1 0-1.9l-1.1-.9 1.6-2.8 1.4.6a7.9 7.9 0 0 1 1.6-.9l.2-1.5h3.2l.2 1.5a7.9 7.9 0 0 1 1.6.9l1.4-.6 1.6 2.8-1.1.9a7 7 0 0 1 0 1.9Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></span>
                 <span class="nav-copy"><strong>Settings</strong><small>ការកំណត់</small></span>
             </button>
         </nav>
@@ -49,12 +49,6 @@
     </aside>
 
     <main class="app-main">
-        <div class="app-toolbar">
-            <button type="button" class="menu-toggle" id="menuToggle" aria-controls="appSidebar" aria-expanded="true">
-                <span aria-hidden="true">☰</span>
-                <span id="menuToggleLabel">បិទមីនុយ</span>
-            </button>
-        </div>
         <section class="view-panel" id="dashboardView" data-view-panel="dashboard">
             <div class="page-heading">
                 <div>
@@ -158,7 +152,10 @@
                     <h1>Guest List</h1>
                     <p>ស្វែងរក និងពិនិត្យព័ត៌មានភ្ញៀវដែលបានកត់ត្រា</p>
                 </div>
-                <input type="text" id="searchInput" class="search-bar" placeholder="ស្វែងរកតាមឈ្មោះ លេខរៀង ឬអាសយដ្ឋាន..." onkeyup="renderTable()">
+                <div class="guest-list-tools">
+                    <input type="text" id="searchInput" class="search-bar" placeholder="ស្វែងរកតាមឈ្មោះ លេខរៀង ឬអាសយដ្ឋាន..." onkeyup="renderTable()">
+                    <button type="button" class="btn-export" aria-label="ទាញយកបញ្ជីភ្ញៀវជា CSV" onclick="exportToCSV()">ទាញយកជា Excel (CSV)</button>
+                </div>
             </div>
             <div class="table-section">
                 <div class="table-scroll">
@@ -185,7 +182,7 @@
             <div class="page-heading">
                 <div>
                     <h1>Settings</h1>
-                    <p>គ្រប់គ្រងអេក្រង់ភ្ញៀវ ការទាញយក និងសុវត្ថិភាព</p>
+                    <p>គ្រប់គ្រងអេក្រង់ភ្ញៀវ និងសុវត្ថិភាព</p>
                 </div>
             </div>
             <div class="settings-grid">
@@ -217,12 +214,6 @@
                     <span class="display-status" id="displayStatus" role="status">អេក្រង់ភ្ញៀវមិនទាន់បើក</span>
                 </article>
                 <article class="settings-card">
-                    <span class="settings-icon" aria-hidden="true">⇩</span>
-                    <h2>ច្បាប់ចម្លងទិន្នន័យ</h2>
-                    <p>ទាញយកបញ្ជីភ្ញៀវជា CSV ដើម្បីរក្សាទុកជាច្បាប់ចម្លងបម្រុង។</p>
-                    <button type="button" class="btn-export" onclick="exportToCSV()">ទាញយកជា Excel (CSV)</button>
-                </article>
-                <article class="settings-card">
                     <span class="settings-icon" aria-hidden="true">▣</span>
                     <h2>សុវត្ថិភាពការកែប្រែ</h2>
                     <p>កំណត់លេខកូដ ដើម្បីការពារការកែប្រែ ឬលុបទិន្នន័យភ្ញៀវ។</p>
@@ -235,6 +226,6 @@
 </div>
 
 <script src="./supabase-config.js?v=18" defer></script>
-<script src="./app.js?v=18" defer></script>
+<script src="./app.js?v=20" defer></script>
 </body>
 </html>

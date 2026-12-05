@@ -1,8 +1,8 @@
-const CACHE_NAME = 'wedding-guest-shell-v18'; // Increment when cached app assets change.
+const CACHE_NAME = 'wedding-guest-shell-v24'; // Increment when cached app assets change.
 const APP_SHELL = [
     './index.html',
-    './style.css?v=18',
-    './app.js?v=18',
+    './style.css?v=25',
+    './app.js?v=20',
     './supabase-config.js?v=18',
     './guest-display.css',
     './manifest.json',

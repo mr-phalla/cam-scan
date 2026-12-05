@@ -749,23 +749,12 @@ let syncRequestedAgain = false;
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    function setSidebarCollapsed(isCollapsed) {
-        const appShell = document.querySelector('.app-shell');
-        const menuToggle = document.getElementById('menuToggle');
-        appShell.classList.toggle('is-sidebar-collapsed', isCollapsed);
-        menuToggle.setAttribute('aria-expanded', String(!isCollapsed));
-        document.getElementById('menuToggleLabel').textContent = isCollapsed ? 'បើកមីនុយ' : 'បិទមីនុយ';
-    }
-
-    document.getElementById('menuToggle').addEventListener('click', () => {
-        const isCollapsed = document.querySelector('.app-shell').classList.contains('is-sidebar-collapsed');
-        setSidebarCollapsed(!isCollapsed);
-    });
     document.querySelectorAll('[data-view-target]').forEach(button => {
-        button.addEventListener('click', () => {
+        button.addEventListener('click', event => {
             showView(button.dataset.viewTarget);
-            setSidebarCollapsed(true);
-            document.getElementById('menuToggle').focus();
+            if (event.detail > 0) {
+                button.blur();
+            }
         });
     });
     updateEditPinButton();
