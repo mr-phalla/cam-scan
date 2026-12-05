@@ -415,6 +415,18 @@ body {
     color: #286744;
 }
 
+.cloud-sync-details {
+    color: var(--muted);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+.settings-actions {
+    display: grid;
+    width: 100%;
+    gap: 8px;
+}
+
 .cloud-settings-card #cloudAccount {
     flex: initial;
     margin: 0 0 12px;
@@ -432,6 +444,10 @@ body {
     max-width: none;
     margin: 18px 0 0;
     text-align: left;
+}
+
+.print-report {
+    display: none;
 }
 
 .usd-text {
@@ -673,6 +689,84 @@ button:focus-visible {
     text-align: right;
 }
 
+@media print {
+    @page {
+        margin: 14mm;
+    }
+
+    body {
+        background: #fff;
+        color: #222;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+    }
+
+    .app-shell {
+        display: none !important;
+    }
+
+    .print-report[hidden] {
+        display: none !important;
+    }
+
+    .print-report:not([hidden]) {
+        display: block !important;
+        width: 100%;
+    }
+
+    .print-report-header {
+        margin-bottom: 16px;
+        text-align: center;
+    }
+
+    .print-report-header h1 {
+        margin: 0;
+        color: var(--plum);
+        font-size: 22px;
+    }
+
+    .print-report-header p {
+        margin: 5px 0 0;
+        color: var(--muted);
+        font-size: 11px;
+    }
+
+    .print-report-summary {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+        margin-bottom: 16px;
+    }
+
+    .print-report-summary div {
+        padding: 8px;
+        border: 1px solid #ddd;
+        border-radius: 6px;
+        font-size: 11px;
+    }
+
+    .print-report-table {
+        min-width: 0;
+        font-size: 10px;
+    }
+
+    .print-report-table th,
+    .print-report-table td {
+        padding: 6px 7px;
+        border: 1px solid #ddd;
+        font-size: 10px;
+        overflow-wrap: anywhere;
+    }
+
+    .print-report-table thead {
+        display: table-header-group;
+    }
+
+    .print-report-table tr {
+        break-inside: avoid;
+    }
+}
+
 .btn-delete {
     min-height: 34px;
     padding: 5px 12px;
@@ -779,57 +873,45 @@ tbody tr:hover {
     }
 
     .sidebar {
-        position: sticky;
-        top: 0;
-        z-index: 35;
+        position: fixed;
+        top: auto;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        z-index: 40;
+        display: flex;
         width: 100%;
         height: auto;
         max-height: none;
-        gap: 12px;
-        padding: 13px 14px 11px;
-        border: 1px solid rgba(84, 47, 62, .1);
+        gap: 0;
+        padding: 8px 8px;
+        padding-bottom: calc(8px + env(safe-area-inset-bottom));
+        overflow: visible;
+        border: 0;
+        border-top: 1px solid rgba(84, 47, 62, .1);
         border-right: 0;
         border-left: 0;
-        border-radius: 0 0 16px 16px;
-        box-shadow: 0 14px 32px rgba(63, 45, 37, .13);
+        border-radius: 14px 14px 0 0;
+        box-shadow: 0 -8px 28px rgba(63, 45, 37, .12);
         transition: none;
     }
 
-    .sidebar-brand {
-        justify-content: flex-start;
-        gap: 9px;
-        padding: 0 2px 9px;
-    }
-
-    .sidebar-brand > div {
-        display: block;
-    }
-
-    .brand-mark {
-        width: 34px;
-        height: 34px;
-        border-radius: 10px;
-        font-size: 19px;
-    }
-
-    .sidebar-brand strong {
-        font-size: 13px;
-    }
-
-    .sidebar-brand div span {
-        font-size: 10px;
+    .sidebar-brand,
+    .sidebar-footer {
+        display: none;
     }
 
     .sidebar-nav {
+        width: 100%;
         grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 5px;
+        gap: 4px;
     }
 
     .nav-link {
-        min-height: 52px;
+        min-height: 58px;
         flex-direction: column;
         justify-content: center;
-        gap: 1px;
+        gap: 2px;
         padding: 5px 3px;
         border-radius: 10px;
     }
@@ -857,13 +939,13 @@ tbody tr:hover {
         font-size: 10px;
     }
 
-    .nav-copy small,
-    .sidebar-footer {
+    .nav-copy small {
         display: none;
     }
 
     .app-main {
-        padding: 22px 14px 34px;
+        padding: 22px 14px 92px;
+        padding-bottom: calc(92px + env(safe-area-inset-bottom));
     }
 
     .page-heading {

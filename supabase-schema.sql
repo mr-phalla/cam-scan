@@ -112,3 +112,5 @@ create trigger guests_set_updated_at
 grant select, insert, update, delete on public.guests to authenticated;
 grant usage, select on sequence public.guests_guest_number_seq to authenticated;
 grant select, insert, update on public.guest_deletions to authenticated;
+
+notify pgrst, 'reload schema';

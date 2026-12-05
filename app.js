@@ -2,6 +2,7 @@ const GUEST_STORAGE_KEY = 'weddingGuestsV2';
 const GUEST_SYNC_QUEUE_KEY = 'weddingGuestSyncQueueV1';
 const CLOUD_SESSION_KEY = 'weddingSupabaseSessionV1';
 const CLOUD_OWNER_KEY = 'weddingSupabaseOwnerV1';
+const CLOUD_LAST_SYNC_KEY = 'weddingSupabaseLastSyncV1';
 const SUPABASE_CONFIG = window.SUPABASE_CONFIG;
 let guests = JSON.parse(localStorage.getItem(GUEST_STORAGE_KEY) || '[]');
 let syncQueue = JSON.parse(localStorage.getItem(GUEST_SYNC_QUEUE_KEY) || '[]');
@@ -31,6 +32,7 @@ let syncRequestedAgain = false;
     function persistGuestData() {
         localStorage.setItem(GUEST_SYNC_QUEUE_KEY, JSON.stringify(syncQueue));
         localStorage.setItem(GUEST_STORAGE_KEY, JSON.stringify(guests));
+        updateCloudSyncDetails();
     }
 
     function enqueueGuestUpsert(guest, isLegacyImport) {
@@ -68,6 +70,20 @@ let syncRequestedAgain = false;
         } else {
             delete status.dataset.state;
         }
+        updateCloudSyncDetails();
+    }
+
+    function updateCloudSyncDetails() {
+        const details = document.getElementById('cloudSyncDetails');
+        if (!details) {
+            return;
+        }
+        const pendingCount = syncQueue.length;
+        const lastSync = localStorage.getItem(CLOUD_LAST_SYNC_KEY);
+        const lastSyncText = lastSync
+            ? `សមកាលកម្មចុងក្រោយ៖ ${new Date(lastSync).toLocaleString('km-KH')}`
+            : 'មិនទាន់មានប្រវត្តិសមកាលកម្ម';
+        details.textContent = `កំពុងរង់ចាំ ${pendingCount} សកម្មភាព — ${lastSyncText}`;
     }
 
     async function readResponseBody(response) {
@@ -309,6 +325,7 @@ let syncRequestedAgain = false;
         }
 
         syncInProgress = true;
+        document.getElementById('syncNowButton').disabled = true;
         setCloudSyncStatus('កំពុងសមកាលកម្មទិន្នន័យ...', '');
         try {
             const ownerId = assertCloudOwner();
@@ -348,12 +365,14 @@ let syncRequestedAgain = false;
             }
             await syncPendingGuestChanges(ownerId);
             await loadCloudGuests();
+            localStorage.setItem(CLOUD_LAST_SYNC_KEY, new Date().toISOString());
             setCloudSyncStatus(`បានសមកាលកម្មរួចរាល់ — ភ្ញៀវ ${guests.length} នាក់`, 'success');
         } catch (error) {
             console.error('Supabase sync failed:', error);
             setCloudSyncStatus(`សមកាលកម្មមិនទាន់បាន៖ ${error.message} ទិន្នន័យនៅតែក្នុងឧបករណ៍។`, 'error');
         } finally {
             syncInProgress = false;
+            document.getElementById('syncNowButton').disabled = false;
             if (syncRequestedAgain) {
                 syncRequestedAgain = false;
                 syncWithSupabase();
@@ -572,6 +591,25 @@ let syncRequestedAgain = false;
     document.getElementById('cloudSignIn').addEventListener('click', () => signInToCloud(false));
     document.getElementById('cloudSignUp').addEventListener('click', () => signInToCloud(true));
     document.getElementById('cloudSignOut').addEventListener('click', signOutFromCloud);
+    document.getElementById('syncNowButton').addEventListener('click', syncWithSupabase);
+    document.getElementById('downloadBackupButton').addEventListener('click', downloadBackup);
+    document.getElementById('restoreBackupButton').addEventListener('click', () => {
+        document.getElementById('backupFileInput').click();
+    });
+    document.getElementById('backupFileInput').addEventListener('change', async event => {
+        const file = event.target.files && event.target.files[0];
+        if (!file) {
+            return;
+        }
+        try {
+            await restoreBackup(file);
+        } catch (error) {
+            alert(`មិនអាចស្ដារ Backup បានទេ៖ ${error.message}`);
+        } finally {
+            event.target.value = '';
+        }
+    });
+    document.getElementById('printReportButton').addEventListener('click', printGuestReport);
     document.getElementById('cloudPassword').addEventListener('keydown', event => {
         if (event.key === 'Enter') {
             signInToCloud(false);
@@ -808,7 +846,23 @@ let syncRequestedAgain = false;
     function updateSummary() {
         document.getElementById('totalGuests').innerText = guests.length + ' នាក់';
 
-        let totals = {
+        const totals = calculateGuestTotals();
+
+        document.getElementById('grandTotalUSD').innerText = 'សរុបដុល្លារ៖ ' + formatMoney(totals.USD.total, 'USD');
+        document.getElementById('grandTotalKHR').innerText = 'សរុបរៀល៖ ' + formatMoney(totals.KHR.total, 'KHR');
+
+        document.getElementById('cashUSD').innerText = 'ដុល្លារ៖ ' + formatMoney(totals.USD['សាច់ប្រាក់សុទ្ធ'], 'USD');
+        document.getElementById('cashKHR').innerText = 'រៀល៖ ' + formatMoney(totals.KHR['សាច់ប្រាក់សុទ្ធ'], 'KHR');
+
+        document.getElementById('abaUSD').innerText = 'ដុល្លារ៖ ' + formatMoney(totals.USD['ABA'], 'USD');
+        document.getElementById('abaKHR').innerText = 'រៀល៖ ' + formatMoney(totals.KHR['ABA'], 'KHR');
+
+        document.getElementById('acledaUSD').innerText = 'ដុល្លារ៖ ' + formatMoney(totals.USD['ACLEDA'], 'USD');
+        document.getElementById('acledaKHR').innerText = 'រៀល៖ ' + formatMoney(totals.KHR['ACLEDA'], 'KHR');
+    }
+
+    function calculateGuestTotals() {
+        const totals = {
             USD: { total: 0, 'សាច់ប្រាក់សុទ្ធ': 0, 'ABA': 0, 'ACLEDA': 0 },
             KHR: { total: 0, 'សាច់ប្រាក់សុទ្ធ': 0, 'ABA': 0, 'ACLEDA': 0 }
         };
@@ -823,18 +877,7 @@ let syncRequestedAgain = false;
                 totals[curr][pay] += amt;
             }
         });
-
-        document.getElementById('grandTotalUSD').innerText = 'សរុបដុល្លារ៖ ' + formatMoney(totals.USD.total, 'USD');
-        document.getElementById('grandTotalKHR').innerText = 'សរុបរៀល៖ ' + formatMoney(totals.KHR.total, 'KHR');
-
-        document.getElementById('cashUSD').innerText = 'ដុល្លារ៖ ' + formatMoney(totals.USD['សាច់ប្រាក់សុទ្ធ'], 'USD');
-        document.getElementById('cashKHR').innerText = 'រៀល៖ ' + formatMoney(totals.KHR['សាច់ប្រាក់សុទ្ធ'], 'KHR');
-
-        document.getElementById('abaUSD').innerText = 'ដុល្លារ៖ ' + formatMoney(totals.USD['ABA'], 'USD');
-        document.getElementById('abaKHR').innerText = 'រៀល៖ ' + formatMoney(totals.KHR['ABA'], 'KHR');
-
-        document.getElementById('acledaUSD').innerText = 'ដុល្លារ៖ ' + formatMoney(totals.USD['ACLEDA'], 'USD');
-        document.getElementById('acledaKHR').innerText = 'រៀល៖ ' + formatMoney(totals.KHR['ACLEDA'], 'KHR');
+        return totals;
     }
 
     document.getElementById('guestForm').addEventListener('submit', function(e) {
@@ -854,6 +897,20 @@ let syncRequestedAgain = false;
             paymentType: document.getElementById('paymentType').value,
             address: document.getElementById('address').value.trim()
         };
+        const amountValue = Number(newGuest.amount);
+        if (!newGuest.amount || !Number.isFinite(amountValue) || amountValue < 0) {
+            alert('ចំនួនចំណងដៃត្រូវជាលេខសូន្យ ឬធំជាងសូន្យ។');
+            document.getElementById('amount').focus();
+            return;
+        }
+
+        const duplicateGuest = guests.find(guest => (
+            guest.id !== newGuest.id &&
+            guest.name.trim().toLocaleLowerCase() === newGuest.name.toLocaleLowerCase()
+        ));
+        if (duplicateGuest && !confirm(`មានភ្ញៀវឈ្មោះ "${duplicateGuest.name}" រួចហើយ។ តើអ្នកចង់រក្សាទុកជាភ្ញៀវផ្សេងទៀតមែនទេ?`)) {
+            return;
+        }
 
         if (editingGuestId) {
             const guestIndex = guests.findIndex(guest => guest.id === editingGuestId);
@@ -925,12 +982,12 @@ let syncRequestedAgain = false;
     }
 
     function deleteGuest(id) {
-        if (confirm('តើអ្នកពិតជាចង់លុបទិន្នន័យលេខរៀង ' + id + ' មែនទេ?')) {
-            const guest = guests.find(item => item.id === id);
-            if (!guest) {
-                alert('រកមិនឃើញទិន្នន័យសម្រាប់លុបទេ។ សូមផ្ទុកបញ្ជីឡើងវិញ។');
-                return;
-            }
+        const guest = guests.find(item => item.id === id);
+        if (!guest) {
+            alert('រកមិនឃើញទិន្នន័យសម្រាប់លុបទេ។ សូមផ្ទុកបញ្ជីឡើងវិញ។');
+            return;
+        }
+        if (confirm(`តើអ្នកពិតជាចង់លុបភ្ញៀវ "${guest.name}" លេខរៀង ${id} មែនទេ? ការលុបនេះជាអចិន្ត្រៃយ៍ពី Supabase ហើយមិនអាចស្ដារវិញបានទេ។`)) {
             const previousGuests = guests.slice();
             const previousQueue = syncQueue.slice();
             guests = guests.filter(g => g.id !== id);
@@ -980,6 +1037,152 @@ let syncRequestedAgain = false;
         document.body.removeChild(link);
     }
 
+    function downloadBackup() {
+        const backup = {
+            format: 'wedding-guest-backup',
+            version: 1,
+            exportedAt: new Date().toISOString(),
+            guests: guests.map(guest => ({ ...guest }))
+        };
+        const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json;charset=utf-8;' });
+        const link = document.createElement('a');
+        const url = URL.createObjectURL(blob);
+        link.href = url;
+        link.download = `wedding-guests-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    async function restoreBackup(file) {
+        const backup = JSON.parse(await file.text());
+        if (!backup || backup.format !== 'wedding-guest-backup' || backup.version !== 1 || !Array.isArray(backup.guests)) {
+            throw new Error('ឯកសារ Backup មិនត្រឹមត្រូវ ឬមិនគាំទ្រទេ។');
+        }
+
+        const existingIds = new Set(guests.map(guest => guest.syncId));
+        const importedIds = new Set();
+        const additions = [];
+        let nextGuestNumber = guests.reduce((maximum, guest) => (
+            Math.max(maximum, Number.parseInt(guest.id, 10) || 0)
+        ), 0) + 1;
+        const validSyncId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+        backup.guests.forEach(source => {
+            if (!source || typeof source !== 'object' || typeof source.name !== 'string' || !source.name.trim()) {
+                throw new Error('Backup មានភ្ញៀវដែលគ្មានឈ្មោះត្រឹមត្រូវ។');
+            }
+            const amount = Number(source.amount);
+            if (
+                !['string', 'number'].includes(typeof source.amount) ||
+                (typeof source.amount === 'string' && !source.amount.trim()) ||
+                !Number.isFinite(amount) ||
+                amount < 0
+            ) {
+                throw new Error(`ចំនួនចំណងដៃរបស់ "${source.name}" មិនត្រឹមត្រូវទេ។`);
+            }
+            if (!['KHR', 'USD'].includes(source.currency)) {
+                throw new Error(`រូបិយប័ណ្ណរបស់ "${source.name}" មិនត្រឹមត្រូវទេ។`);
+            }
+            if (!['សាច់ប្រាក់សុទ្ធ', 'ABA', 'ACLEDA'].includes(source.paymentType)) {
+                throw new Error(`វិធីទូទាត់របស់ "${source.name}" មិនត្រឹមត្រូវទេ។`);
+            }
+            if (source.address !== undefined && typeof source.address !== 'string') {
+                throw new Error(`អាសយដ្ឋានរបស់ "${source.name}" មិនត្រឹមត្រូវទេ។`);
+            }
+
+            const syncId = typeof source.syncId === 'string' && validSyncId.test(source.syncId)
+                ? source.syncId
+                : createSyncId();
+            if (importedIds.has(syncId)) {
+                throw new Error('Backup មានលេខសម្គាល់ភ្ញៀវស្ទួនគ្នា។');
+            }
+            importedIds.add(syncId);
+            if (existingIds.has(syncId)) {
+                return;
+            }
+            existingIds.add(syncId);
+            additions.push({
+                id: String(nextGuestNumber++).padStart(5, '0'),
+                syncId,
+                name: source.name.trim(),
+                amount: String(amount),
+                currency: source.currency,
+                paymentType: source.paymentType,
+                address: source.address || ''
+            });
+        });
+
+        if (additions.length === 0) {
+            alert('មិនមានភ្ញៀវថ្មីសម្រាប់ស្ដារទេ។ ភ្ញៀវទាំងអស់មានក្នុងឧបករណ៍នេះរួចហើយ។');
+            return;
+        }
+        if (!confirm(`រកឃើញភ្ញៀវថ្មី ${additions.length} នាក់។ កម្មវិធីនឹងបន្ថែមពួកគេ ដោយមិនលុប ឬជំនួសទិន្នន័យដែលមានស្រាប់។ បន្តមែនទេ?`)) {
+            return;
+        }
+
+        const previousGuests = guests.slice();
+        const previousQueue = syncQueue.slice();
+        guests = guests.concat(additions);
+        additions.forEach(guest => enqueueGuestUpsert(guest, false));
+        try {
+            persistGuestData();
+        } catch (error) {
+            guests = previousGuests;
+            syncQueue = previousQueue;
+            alert('មិនអាចរក្សាទុកទិន្នន័យ Backup ក្នុងឧបករណ៍បានទេ។ សូមពិនិត្យទំហំផ្ទុក browser។');
+            return;
+        }
+        updateUI();
+        setCloudSyncStatus(`បានបន្ថែមភ្ញៀវ ${additions.length} នាក់ពី Backup។`, 'success');
+        syncWithSupabase();
+    }
+
+    function printGuestReport() {
+        const totals = calculateGuestTotals();
+        const summary = document.getElementById('printReportSummary');
+        const body = document.getElementById('printReportBody');
+        summary.innerHTML = '';
+        body.innerHTML = '';
+        document.getElementById('printReportDate').textContent = `កាលបរិច្ឆេទ៖ ${new Date().toLocaleString('km-KH')}`;
+
+        const summaryItems = [
+            `ចំនួនភ្ញៀវ៖ ${guests.length} នាក់`,
+            `សរុបដុល្លារ៖ ${formatMoney(totals.USD.total, 'USD')}`,
+            `សរុបរៀល៖ ${formatMoney(totals.KHR.total, 'KHR')}`,
+            `Cash: ${formatMoney(totals.USD['សាច់ប្រាក់សុទ្ធ'], 'USD')} / ${formatMoney(totals.KHR['សាច់ប្រាក់សុទ្ធ'], 'KHR')}`,
+            `ABA: ${formatMoney(totals.USD.ABA, 'USD')} / ${formatMoney(totals.KHR.ABA, 'KHR')}`,
+            `ACLEDA: ${formatMoney(totals.USD.ACLEDA, 'USD')} / ${formatMoney(totals.KHR.ACLEDA, 'KHR')}`
+        ];
+        summaryItems.forEach(text => {
+            const item = document.createElement('div');
+            item.textContent = text;
+            summary.appendChild(item);
+        });
+
+        guests.slice().reverse().forEach(guest => {
+            const row = document.createElement('tr');
+            const values = [
+                guest.id,
+                guest.name,
+                formatMoney(guest.amount, guest.currency),
+                guest.currency === 'KHR' ? 'រៀល' : 'ដុល្លារ',
+                guest.paymentType,
+                guest.address || '-'
+            ];
+            values.forEach(value => {
+                const cell = document.createElement('td');
+                cell.textContent = value;
+                row.appendChild(cell);
+            });
+            body.appendChild(row);
+        });
+
+        document.getElementById('printReport').hidden = false;
+        window.print();
+    }
+
     function registerServiceWorker() {
         const note = document.getElementById('pwaNote');
         const isLocalhost = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
@@ -1020,6 +1223,9 @@ let syncRequestedAgain = false;
         if (!document.hidden) {
             syncWithSupabase();
         }
+    });
+    window.addEventListener('afterprint', () => {
+        document.getElementById('printReport').hidden = true;
     });
     window.setInterval(() => {
         if (!document.hidden && cloudSession) {

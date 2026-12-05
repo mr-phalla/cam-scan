@@ -12,7 +12,7 @@
     <link rel="manifest" href="./manifest.json">
     <link rel="apple-touch-icon" href="./icon-192.png">
     <link rel="icon" href="./icon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="./style.css?v=25">
+    <link rel="stylesheet" href="./style.css?v=27">
 </head>
 <body>
 
@@ -55,6 +55,7 @@
                     <h1>Dashboard</h1>
                     <p>សង្ខេបភ្ញៀវ និងចំណងដៃក្នុងពិធីមង្គលការ</p>
                 </div>
+                <button type="button" class="btn-export" id="printReportButton">បោះពុម្ពរបាយការណ៍</button>
             </div>
 
             <div class="summary-cards">
@@ -110,7 +111,7 @@
                     <div class="form-group">
                         <label for="amount">ចំនួនចំណងដៃ *</label>
                         <div class="amount-row">
-                            <input type="number" id="amount" placeholder="ឧ. 50 ឬ 100000" step="any" required>
+                            <input type="number" id="amount" placeholder="ឧ. 50 ឬ 100000" min="0" step="any" required>
                             <select id="currency" aria-label="រូបិយប័ណ្ណ">
                                 <option value="KHR">រៀល (៛)</option>
                                 <option value="USD">ដុល្លារ ($)</option>
@@ -205,6 +206,18 @@
                         <button type="button" class="btn-cancel" id="cloudSignOut">ចាកចេញពីគណនី</button>
                     </div>
                     <span class="cloud-sync-status" id="cloudSyncStatus" role="status" aria-live="polite">មិនទាន់ភ្ជាប់ Supabase — ទិន្នន័យនៅក្នុងឧបករណ៍នេះ</span>
+                    <span class="cloud-sync-details" id="cloudSyncDetails" aria-live="polite"></span>
+                    <button type="button" class="btn-display" id="syncNowButton">សមកាលកម្មឥឡូវនេះ</button>
+                </article>
+                <article class="settings-card">
+                    <span class="settings-icon" aria-hidden="true">▤</span>
+                    <h2>Backup និង Restore</h2>
+                    <p>ទាញយកបញ្ជីភ្ញៀវជាឯកសារ JSON ឬបញ្ចូលបញ្ជី Backup ទៅក្នុងឧបករណ៍នេះ។ ការស្ដារឡើងវិញបន្ថែមភ្ញៀវថ្មីដោយមិនលុបទិន្នន័យដែលមានស្រាប់។</p>
+                    <div class="settings-actions">
+                        <button type="button" class="btn-export" id="downloadBackupButton">ទាញយក Backup</button>
+                        <button type="button" class="btn-display" id="restoreBackupButton">ស្ដារពី Backup</button>
+                    </div>
+                    <input type="file" id="backupFileInput" accept="application/json,.json" hidden>
                 </article>
                 <article class="settings-card">
                     <span class="settings-icon" aria-hidden="true">✦</span>
@@ -225,7 +238,28 @@
     </main>
 </div>
 
+<section class="print-report" id="printReport" hidden>
+    <header class="print-report-header">
+        <h1>របាយការណ៍ភ្ញៀវ និងចំណងដៃ</h1>
+        <p id="printReportDate"></p>
+    </header>
+    <div class="print-report-summary" id="printReportSummary"></div>
+    <table class="print-report-table">
+        <thead>
+            <tr>
+                <th>លេខរៀង</th>
+                <th>ឈ្មោះភ្ញៀវ</th>
+                <th>ចំនួនទឹកប្រាក់</th>
+                <th>រូបិយប័ណ្ណ</th>
+                <th>ការទូទាត់</th>
+                <th>អាសយដ្ឋាន</th>
+            </tr>
+        </thead>
+        <tbody id="printReportBody"></tbody>
+    </table>
+</section>
+
 <script src="./supabase-config.js?v=18" defer></script>
-<script src="./app.js?v=21" defer></script>
+<script src="./app.js?v=22" defer></script>
 </body>
 </html>
